@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TAAMS: Le Contrat Maître</title>
+    <style>
+        :root {
+            --bg-color: #0b0e14;
+            --panel-bg: #151a25;
+            --accent-primary: #00ff9d; /* Vert TAAMS */
+            --accent-secondary: #7000ff; /* Violet BL2P */
+            --danger: #ff0055;
+            --text-main: #e0e6ed;
+            --text-muted: #94a3b8;
+        }
+
+        * { box-sizing: border-box; user-select: none; }
+
+        body {
+            margin: 0;
+            font-family: 'Courier New', Courier, monospace;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 500px;
+            background: var(--panel-bg);
+            border: 1px solid #2d3748;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 0 20px rgba(0, 255, 157, 0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        h1 {
+            text-align: center;
+            margin: 0;
+            font-size: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--accent-primary);
+            text-shadow: 0 0 10px rgba(0, 255, 157, 0.5);
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            background: rgba(0,0,0,0.3);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            border: 1px solid #2d3748;
+        }
+
+        .stat-value { font-weight: bold; color: white; }
+        .stat-label { color: var(--text-muted); font-size: 0.75rem; }
+
+        /* Progress Bar */
+        .progress-container {
+            position: relative;
+            height: 25px;
+            background: #0f131a;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid #2d3748;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent-primary), #00cc7a);
+            transition: width 0.3s ease;
+            box-shadow: 0 0 10px var(--accent-primary);
+        }
+
+        .progress-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px black;
+            z-index: 2;
+        }
+
+        /* Actions Grid */
+        .actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        button {
+            background: #232d3f;
+            border: 1px solid var(--accent-primary);
+            color: var(--accent-primary);
+            padding: 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: bold;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button:hover:not(:disabled) {
+            background: var(--accent-primary);
+            color: #000;
+            box-shadow: 0 0 15px var(--accent-primary);
+        }
+
+        button:active:not(:disabled) { transform: scale(0.98); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; border-color: #555; color: #555; }
+
+        button.btn-secondary {
+            border-color: var(--accent-secondary);
+            color: var(--accent-secondary);
+        }
+        button.btn-secondary:hover:not(:disabled) {
+            background: var(--accent-secondary);
+            box-shadow: 0 0 15px var(--accent-secondary);
+        }
+
+        button.btn-danger {
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+
+        /* Log Section */
+        .log-panel {
+            background: #000;
+            height: 150px;
+            border-radius: 6px;
+            padding: 10px;
+            overflow-y: auto;
+            font-size: 0.75rem;
+            border: 1px solid #333;
+            font-family: 'Courier New', monospace;
+        }
+
+        .log-entry { margin-bottom: 5px; border-bottom: 1px solid #111; padding-bottom: 2px; }
+        .log-success { color: var(--accent-primary); }
+        .log-info { color: #6495ED; }
+        .log-warning { color: #FFD700; }
+        .log-error { color: var(--danger); }
+
+        /* BL2P Section */
+        .bl2p-panel {
+            display: none; /* Hidden until revealed */
+            background: rgba(112, 0, 255, 0.1);
+            border: 1px solid var(--accent-secondary);
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+        .bl2p-active { display: block; animation: fadeIn 1s; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .proposal-banner {
+            background: #2d3748;
+            color: #fff;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            display: none;
+            text-align: center;
+            border: 1px dashed var(--accent-primary);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>TAAMS Protocol</h1>
+
+    <!-- Stats -->
+    <div class="status-bar">
+        <div>
+            <div class="stat-label">Solde TAAMS</div>
+            <div class="stat-value" id="balance">1000</div>
+        </div>
+        <div>
+            <div class="stat-label">Burné Total</div>
+            <div class="stat-value" id="total-burned">0</div>
+        </div>
+        <div>
+            <div class="stat-label">Staké</div>
+            <div class="stat-value" id="staked">0</div>
+        </div>
+    </div>
+
+    <!-- Progress: Phase 1 -->
+    <div class="progress-container">
+        <div class="progress-fill" id="burn-bar"></div>
+        <div class="progress-text" id="burn-text">Progression vers le BURN_TARGET</div>
+    </div>
+
+    <!-- BL2P Section: Phase 2 -->
+    <div id="bl2p-section" class="bl2p-panel">
+        <div class="status-bar" style="margin-bottom:10px;">
+            <div>
+                <div class="stat-label">BL2P Total</div>
+                <div class="stat-value" style="color: var(--accent-secondary);" id="bl2p-balance">0</div>
+            </div>
+            <div>
+                <div class="stat-label">Valid (Vote)</div>
+                <div class="stat-value" style="color: white;" id="valid-bl2p">0</div>
+            </div>
+        </div>
+        <div style="font-size: 0.7rem; color: #bbb; margin-bottom: 5px;">
+            Note: Le BL2P valide décroît si tu n'es pas actif (inactivityBurnRate).
+        </div>
+    </div>
+
+    <!-- Proposal Banner -->
+    <div id="proposal-banner" class="proposal-banner">
+        <div id="proposal-desc">Nouvelle proposition disponible !</div>
+        <button id="btn-vote" style="margin-top:5px; padding: 5px 10px; font-size: 0.7rem;">VOTER OUI</button>
+    </div>
+
+    <!-- Controls -->
+    <div class="actions">
+        <button onclick="game.burn(100)">BRÛLER 100</button>
+        <button onclick="game.burn(500)">BRÛLER 500</button>
+        <button class="btn-secondary" onclick="game.stake(100)">STAKER 100</button>
+        <button class="btn-danger" onclick="game.unstake()">UNSTAKE</button>
+    </div>
+    <button id="btn-claim" class="btn-secondary" style="width: 100%; display: none;" onclick="game.claimBL2P()">RÉCLAMER BL2P</button>
+    <button id="btn-ignition" class="btn-secondary" style="width: 100%;" onclick="game.registerIgnition()">S'INSCRIRE IGNITION</button>
+
+    <!-- Logs -->
+    <div class="log-panel" id="game-log">
+        <div class="log-entry log-info">Système initialisé. En attente d'action...</div>
+    </div>
+</div>
+
+<script>
+    // --- Simulation Game Logic based on TAAMS Contract ---
+    
+    const LOG = document.getElementById('game-log');
+    
+    function log(msg, type = 'info') {
+        const div = document.createElement('div');
+        div.className = `log-entry log-${type}`;
+        const time = new Date().toLocaleTimeString().split(' ')[0];
+        div.innerText = `[${time}] ${msg}`;
+        LOG.prepend(div);
+    }
+
+    class TAAMSGame {
+        constructor() {
+            // Config
+            this.burnTarget = 5000; // Objectif de burn pour révéler le BL2P
+            this.stakingRewardRate = 0.05; // 5% par cycle de tick
+            this.inactivityBurnRate = 1; // Perte de BL2P par tick
+            this.ignitionBonus = 1.5; // 50% bonus pour l'ignition
+
+            // State
+            this.balance = 1200;
+            this.staked = 0;
+            this.totalBurned = 0;
+            this.bl2pBalance = 0;
+            this.validBL2P = 0; // Simule le 'getRemainingValidBL2P'
+            this.bl2pRevealed = false;
+            this.ignitionRegistered = false;
+            
+            // Loop
+            this.tick();
+        }
+
+        tick() {
+            setInterval(() => {
+                // Staking Rewards Logic
+                if (this.staked > 0) {
+                    const reward = Math.floor(this.staked * this.stakingRewardRate);
+                    this.staked += reward;
+                    this.updateUI();
+                }
+
+                // Inactivity Burn Rate Logic (From Contract)
+                if (this.bl2pRevealed && this.validBL2P > 0) {
+                    this.validBL2P = Math.max(0, this.validBL2P - this.inactivityBurnRate);
+                    this.updateUI();
+                    if(this.validBL2P === 0 && Math.random() > 0.95) {
+                        log("Attention: Ton BL2P valide est tombé à 0 ! Vote pour le regagner.", "warning");
+                    }
+                }
+
+                // Random Proposal Generation
+                if (this.bl2pRevealed && Math.random() > 0.98) {
+                    this.generateProposal();
+                }
+
+            }, 1000); // 1 Seconde = 1 Cycle
+        }
+
+        // --- Actions ---
+
+        registerIgnition() {
+            if (this.ignitionRegistered) {
+                log("Tu es déjà inscrit à l'Ignition Airdrop.", "warning");
+                return;
+            }
+            this.ignitionRegistered = true;
+            this.balance += 500; // Bonus d'inscription
+            document.getElementById('btn-ignition').disabled = true;
+            document.getElementById('btn-ignition').innerText = "INSCRIT ✓";
+            log("Inscription réussie à l'Ignition Airdrop ! +500 TAAMS", "success");
+            this.updateUI();
+        }
+
+        burn(amount) {
+            if (this.balance < amount) {
+                log("Solde insuffisant !", "error");
+                return;
+            }
+
+            this.balance -= amount;
+            this.totalBurned += amount;
+            
+            // Ignition Bonus Logic
+            let actualBurn = amount;
+            if (this.ignitionRegistered) {
+                const bonus = Math.floor(amount * 0.5);
+                actualBurn += bonus;
+                this.totalBurned += bonus;
+                log(`Burn de ${amount} TAAMS (+${bonus} bonus Ignition)`, "success");
+            } else {
+                log(`Brûlage de ${amount} TAAMS`, "success");
+            }
+
+            // Check BL2P Reveal
+            if (this.totalBurned >= this.burnTarget && !this.bl2pRevealed) {
+                this.revealBL2P();
+            }
+
+            this.updateUI();
+        }
+
+        stake(amount) {
+            if (this.balance < amount) {
+                log("Solde insuffisant pour staker.", "error");
+                return;
+            }
+            this.balance -= amount;
+            this.staked += amount;
+            log(`${amount} TAAMS envoyés au contrat de staking.`, "info");
+            this.updateUI();
+        }
+
+        unstake() {
+            if (this.staked === 0) {
+                log("Rien à unstaker.", "warning");
+                return;
+            }
+            const amount = this.staked;
+            this.staked = 0;
+            this.balance += amount;
+            log(`${amount} TAAMS retirés du staking (+ intérêts cumulés).`, "success");
+            this.updateUI();
+        }
+
+        revealBL2P() {
+            this.bl2pRevealed = true;
+            // Calcul simple : 10% du total brûlé en BL2P
+            const reward = Math.floor(this.totalBurned * 0.2);
+            this.bl2pBalance += reward;
+            this.validBL2P += reward;
+            
+            document.getElementById('bl2p-section').classList.add('bl2p-active');
+            document.getElementById('btn-claim').style.display = 'block';
+            document.getElementById('burn-text').innerText = "OBJECTIF ATTEINT - PHASE BL2P ACTIVE";
+            
+            log(">>> BURN TARGET ATTEINT <<<", "success");
+            log(`Le protocole BL2P a été révélé. Tu as reçu ${reward} BL2P.`, "success");
+            this.updateUI();
+        }
+
+        claimBL2P() {
+            // Utilise les BL2P pour acheter des boosters ou augmenter le pouvoir de vote
+            // Dans ce jeu, on convertit le BL2P "Valid" en score permanent ou on le regénère
+            const amount = Math.floor(this.validBL2P * 0.5); 
+            if (amount <= 0) return;
+
+            this.validBL2P -= amount;
+            this.balance += amount * 5; // Convertir BL2P en TAAMS (Exchange fictif)
+            log(`Conversion de ${amount} BL2P en ${amount*5} TAAMS.`, "info");
+            this.updateUI();
+        }
+
+        // --- Governance & Proposals ---
+
+        generateProposal() {
+            const proposals = [
+                { text: "Baisser le taux de burn d'inactivité", effect: () => { this.inactivityBurnRate = Math.max(0.1, this.inactivityBurnRate / 2); } },
+                { text: "Augmenter le rendement du staking", effect: () => { this.stakingRewardRate += 0.02; } },
+                { text: "Airdrop de secours TAAMS", effect: () => { this.balance += 200; } }
+            ];
+            const prop = proposals[Math.floor(Math.random() * proposals.length)];
+
+            const banner = document.getElementById('proposal-banner');
+            const btn = document.getElementById('btn-vote');
+            
+            banner.style.display = 'block';
+            document.getElementById('proposal-desc').innerText = `PROPOSITION: ${prop.text} (Coût: 50 BL2P)`;
+            
+            btn.onclick = () => {
+                if (this.validBL2P >= 50) {
+                    this.validBL2P -= 50; // Coût de vote
+                    prop.effect();
+                    log(`Vote réussi ! ${prop.text} appliqué.`, "success");
+                    banner.style.display = 'none';
+                    this.updateUI();
+                } else {
+                    log("Pas assez de BL2P valide pour voter ! (Brûle ou clique pour regagner de l'activité)", "error");
+                }
+            };
+        }
+
+        updateUI() {
+            document.getElementById('balance').innerText = this.balance.toLocaleString();
+            document.getElementById('total-burned').innerText = this.totalBurned.toLocaleString();
+            document.getElementById('staked').innerText = this.staked.toLocaleString();
+            document.getElementById('bl2p-balance').innerText = this.bl2pBalance.toLocaleString();
+            document.getElementById('valid-bl2p').innerText = this.validBL2P.toLocaleString();
+
+            // Update Bar
+            const pct = Math.min(100, (this.totalBurned / this.burnTarget) * 100);
+            document.getElementById('burn-bar').style.width = pct + '%';
+            
+            if(this.bl2pRevealed) {
+                document.getElementById('burn-bar').style.background = 'linear-gradient(90deg, #7000ff, #b026ff)';
+            }
+        }
+    }
+
+    // Start Game
+    const game = new TAAMSGame();
+
+</script>
+</body>
+</html>
