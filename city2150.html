@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CYBERPUNK 2150 - Neon City</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000; }
+        #canvas { width: 100vw; height: 100vh; display: block; }
+        
+        #ui {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            color: #00f3ff;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 14px;
+            text-shadow: 0 0 5px #00f3ff;
+            pointer-events: none;
+            opacity: 0.7;
+        }
+
+        .scanline {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.2) 50%, rgba(0,0,0,0.2));
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        .vignette {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, transparent 50%, black 150%);
+            pointer-events: none;
+            z-index: 5;
+        }
+    </style>
+</head>
+<body>
+    <div class="scanline"></div>
+    <div class="vignette"></div>
+    <div id="canvas"></div>
+    <div id="ui">
+        <div>SYSTEM: ONLINE</div>
+        <div>YEAR: 2150</div>
+        <div>LOCATION: SECTOR 7</div>
+        <div>AERIAL DRONES: ACTIVE</div>
+    </div>
+
+    <!-- Three.js and GSAP -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <script>
+        // --- 1. SETUP ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x020205);
+        scene.fog = new THREE.FogExp2(0x020205, 0.0025); // Deep volumetric fog
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Perf optimization
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        document.getElementById('canvas').appendChild(renderer.domElement);
+
+        // --- 2. LIGHTING & ATMOSPHERE ---
+        const ambientLight = new THREE.AmbientLight(0x404040, 2); // Base ambient
+        scene.add(ambientLight);
+
+        // Neon Blue Light (Left)
+        const blueLight = new THREE.PointLight(0x00f3ff, 2, 50);
+        blueLight.position.set(-10, 5, 5);
+        scene.add(blueLight);
+
+        // Neon Pink Light (Right)
+        const pinkLight = new THREE.PointLight(0xff0055, 2, 50);
+        pinkLight.position.set(10, 5, 5);
+        scene.add(pinkLight);
+
+        // Top City Glow
+        const cityLight = new THREE.HemisphereLight(0x111122, 0x000000, 1);
+        scene.add(cityLight);
+
+        // --- 3. PROCEDURAL CITY GENERATION ---
+        const buildings = [];
+        const buildingGeo = new THREE.BoxGeometry(1, 1, 1);
+        
+        // Materials
+        const matDark = new THREE.MeshStandardMaterial({ 
+            color: 0x111111, 
+            roughness: 0.2, 
+            metalness: 0.8 
+        });
+        const matNeon = new THREE.MeshStandardMaterial({ 
+            color: 0x000000, 
+            emissive: 0x00f3ff, 
+            emissiveIntensity: 0.5,
+            roughness: 0.1
+        });
+        const matHolo = new THREE.MeshBasicMaterial({
+            color: 0xff00ff,
+            transparent: true,
+            opacity: 0.3,
+            wireframe: true
+        });
+
+        function createCity() {
+            // Ground plane (Wet reflection proxy)
+            const groundGeo = new THREE.PlaneGeometry(200, 200);
+            const groundMat = new THREE.MeshStandardMaterial({ 
+                color: 0x050505, 
+                roughness: 0.1, 
+                metalness: 0.9 
+            });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -0.1;
+            scene.add(ground);
+
+            // Random Buildings
+            for (let i = 0; i < 150; i++) {
+                const h = Math.random() * 15 + 2;
+                const w = Math.random() * 2 + 1;
+                const d = Math.random() * 2 + 1;
+                
+                const building = new THREE.Mesh(buildingGeo, matDark);
+                building.position.set(
+                    (Math.random() - 0.5) * 80,
+                    h / 2,
+                    (Math.random() - 0.5) * 80 - 10 // Push back slightly
+                );
+                building.scale.set(w, h, d);
+                
+                // Add neon strips to buildings
+                if (Math.random() > 0.5) {
+                    const strip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.2, d + 0.1), matNeon);
+                    strip.position.copy(building.position);
+                    strip.position.y = Math.random() * h;
+                    scene.add(strip);
+                }
+
+                // Add Holographic Ads
+                if (Math.random() > 0.8) {
+                    const holo = new THREE.Mesh(new THREE.PlaneGeometry(2, 3), matHolo);
+                    holo.position.copy(building.position);
+                    holo.position.y = h / 2 + 2;
+                    holo.position.z += d / 2 + 0.1;
+                    scene.add(holo);
+                }
+
+                scene.add(building);
+                buildings.push(building);
+            }
+        }
+        createCity();
+
+        // --- 4. THE HERO (Exosuit Figure) ---
+        const heroGroup = new THREE.Group();
+        
+        // Body
+        const bodyGeo = new THREE.CapsuleGeometry(0.3, 1.2, 4, 8);
+        const heroMat = new THREE.MeshStandardMaterial({ 
+            color: 0x222222, 
+            roughness: 0.3, 
+            metalness: 0.7 
+        });
+        const body = new THREE.Mesh(bodyGeo, heroMat);
+        body.position.y = 1.1;
+        heroGroup.add(body);
+
+        // Glowing Visor
+        const visorGeo = new THREE.BoxGeometry(0.4, 0.15, 0.3);
+        const visorMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff });
+        const visor = new THREE.Mesh(visorGeo, visorMat);
+        visor.position.set(0, 1.6, -0.2);
+        heroGroup.add(visor);
+
+        // Shoulder Lights
+        const shoulderGeo = new THREE.SphereGeometry(0.1, 8, 8);
+        const shoulderMat = new THREE.MeshBasicMaterial({ color: 0xff0055 });
+        const leftShoulder = new THREE.Mesh(shoulderGeo, shoulderMat);
+        leftShoulder.position.set(-0.35, 1.5, 0);
+        heroGroup.add(leftShoulder);
+        
+        const rightShoulder = new THREE.Mesh(shoulderGeo, shoulderMat);
+        rightShoulder.position.set(0.35, 1.5, 0);
+        heroGroup.add(rightShoulder);
+
+        heroGroup.position.set(0, 0, 5);
+        scene.add(heroGroup);
+
+        // --- 5. FLYING VEHICLES (Traffic) ---
+        const cars = [];
+        const carGeo = new THREE.BoxGeometry(1.5, 0.2, 0.5);
+        const carMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        
+        for(let i=0; i<20; i++) {
+            const car = new THREE.Mesh(carGeo, carMat);
+            // Add tail light
+            const light = new THREE.PointLight(0xff0000, 1, 2);
+            light.position.set(-0.8, 0, 0);
+            car.add(light);
+            
+            resetCar(car);
+            scene.add(car);
+            cars.push(car);
+        }
+
+        function resetCar(car) {
+            car.position.set(
+                (Math.random() - 0.5) * 60,
+                Math.random() * 8 + 2, // High altitude
+                (Math.random() - 0.5) * 60
+            );
+            car.rotation.y = Math.random() > 0.5 ? 0 : Math.PI;
+            car.userData = {
+                speed: Math.random() * 0.2 + 0.1
+            };
+        }
+
+        // --- 6. FLOATING AI INTERFACES (HUD) ---
+        const aiGroup = new THREE.Group();
+        const ringGeo = new THREE.RingGeometry(1, 1.1, 32);
+        const aiMat = new THREE.MeshBasicMaterial({ 
+            color: 0x00ff88, 
+            transparent: true, 
+            opacity: 0.6, 
+            side: THREE.DoubleSide 
+        });
+
+        for(let i=0; i<3; i++) {
+            const ring = new THREE.Mesh(ringGeo, aiMat);
+            ring.position.set(
+                (Math.random() - 0.5) * 2,
+                2 + i * 0.5,
+                3
+            );
+            ring.lookAt(camera.position);
+            aiGroup.add(ring);
+        }
+        scene.add(aiGroup);
+
+        // --- 7. MASSIVE DRONES (Sky Pattern) ---
+        const drones = [];
+        const droneGeo = new THREE.ConeGeometry(0.2, 0.5, 4);
+        const droneMat = new THREE.MeshStandardMaterial({ color: 0x444444 });
+        const droneLightMat = new THREE.MeshBasicMaterial({ color: 0xffaa00 });
+
+        for(let i=0; i<15; i++) {
+            const droneGroup = new THREE.Group();
+            const body = new THREE.Mesh(droneGeo, droneMat);
+            body.rotation.x = Math.PI / 2;
+            
+            const light = new THREE.Mesh(new THREE.SphereGeometry(0.1), droneLightMat);
+            light.position.z = 0.3;
+            
+            droneGroup.add(body);
+            droneGroup.add(light);
+            
+            // Position them in a V-shape formation in the distance
+            droneGroup.position.set(0, 30, -50); // Start far away
+            
+            scene.add(droneGroup);
+            drones.push({ mesh: droneGroup, angle: (i - 7) * 0.5 });
+        }
+
+        // --- 8. ANIMATION LOOP ---
+        const clock = new THREE.Clock();
+        let cameraAngle = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = clock.getElapsedTime();
+            const delta = clock.getDelta();
+
+            // 1. Hero Walk (Sine wave bob)
+            heroGroup.position.y = Math.sin(time * 5) * 0.05;
+            heroGroup.position.z -= 0.02; // Walking forward
+            if(heroGroup.position.z < 2) heroGroup.position.z = 10; // Loop walk
+
+            // 2. Camera Cinematic Movement
+            // "Sweeping shots"
+            cameraAngle += 0.002;
+            camera.position.x = Math.sin(cameraAngle) * 8;
+            camera.position.z = heroGroup.position.z + Math.cos(cameraAngle) * 8 - 2;
+            camera.position.y = 4 + Math.sin(time * 0.5) * 1;
+            camera.lookAt(heroGroup.position.x, heroGroup.position.y + 1, heroGroup.position.z);
+
+            // 3. Car Movement
+            cars.forEach(car => {
+                if(car.rotation.y === 0) car.position.x += car.userData.speed;
+                else car.position.x -= car.userData.speed;
+
+                if(Math.abs(car.position.x) > 40) resetCar(car);
+            });
+
+            // 4. AI Interfaces (Float & Follow)
+            aiGroup.children.forEach((ring, i) => {
+                ring.position.x = Math.sin(time + i) * 2;
+                ring.rotation.z += 0.01;
+                ring.lookAt(camera.position); // Always face camera
+            });
+
+            // 5. Drones (Emerging from fog)
+            drones.forEach((d, i) => {
+                const targetY = 20 + Math.abs(d.angle) * 2;
+                const targetX = d.angle * 5;
+                
+                // Smooth interpolation (Lerp)
+                d.mesh.position.y += (targetY - d.mesh.position.y) * 0.01;
+                d.mesh.position.x += (targetX - d.mesh.position.x) * 0.01;
+                d.mesh.position.z += (-30 - d.mesh.position.z) * 0.005; // Come closer slowly
+                
+                d.mesh.rotation.y += 0.02;
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // Resize Handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+    </script>
+</body>
+</html>
